@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="fa">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>سایت سرگرمی آنلاین</title>
+<style>
+body{margin:0;background:#111;color:#fff;font-family:sans-serif;display:flex;flex-direction:column;align-items:center;min-height:100vh;}
+h1,h2,h3{text-align:center;}
+a{text-decoration:none;color:#fff;}
+.game{background:#222;margin:10px;padding:20px;border-radius:12px;text-align:center;font-size:18px;width:80%;}
+button{padding:12px 20px;font-size:16px;border:none;border-radius:8px;background:linear-gradient(135deg,#00c6ff,#0072ff);color:#fff;margin-top:10px;transition: all 0.2s ease-in-out;cursor:pointer;}
+button:hover{ transform: scale(1.05); background:linear-gradient(135deg,#00e0ff,#0055ff);}
+button:active{ transform: scale(0.95) rotate(-2deg); background:linear-gradient(135deg,#00b0ff,#0033ff); box-shadow:0 0 15px #00b0ff;}
+#tap{width:180px;height:180px;font-size:22px;border-radius:50%;margin:15px 0;}
+table{width:90%;max-width:300px;border-collapse:collapse;margin-top:15px;}
+th,td{border:1px solid #333;padding:6px;text-align:center;}
+th{background:#222;}
+#wheel{width:200px;height:200px;border-radius:50%;background:conic-gradient(red,orange,yellow,green,blue,purple);margin:30px auto;transition:transform 3s ease-out;}
+input{width:100%;padding:10px;margin-top:10px;font-size:16px;border-radius:6px;}
+#popup{position:fixed;top:20px;left:50%;transform:translateX(-50%);background:#00c6ff;color:#000;padding:10px 20px;border-radius:10px;display:none;z-index:1000;font-weight:bold;}
+</style>
+</head>
+<body>
+
+<div id="popup"></div>
+<h1>🎮 سایت سرگرمی آنلاین</h1>
+
+<div id="mainMenu">
+  <div class="game"><a href="#" onclick="showScreen('game1')">⚡ بازی سرعتی</a></div>
+  <div class="game"><a href="#" onclick="showScreen('game2')">🎯 چرخ شانس</a></div>
+  <div class="game"><a href="#" onclick="showScreen('game3'); initGame3()">🎲 حدس عدد</a></div>
+  <div class="game"><a href="#" onclick="showScreen('profile')">👤 پروفایل</a></div>
+</div>
+
+<div id="profile" style="display:none;width:90%;max-width:300px;">
+  <h2>👤 پروفایل</h2>
+  <input id="name" placeholder="اسم بازیکن">
+  <button onclick="saveProfile()">ذخیره</button>
+  <button onclick="showScreen('mainMenu')">🔙 بازگشت</button>
+</div>
+
+<div id="game1" style="display:none;width:90%;max-width:300px;">
+  <div id="player1">بازیکن: مهمان</div>
+  <div id="score">امتیاز: 0</div>
+  <div id="time">زمان: 10</div>
+  <button id="tap">بزن!</button>
+  <h3>🏆 جدول رکورد سرعتی</h3>
+  <table><thead><tr><th>رتبه</th><th>اسم</th><th>امتیاز</th></tr></thead><tbody id="leaderboard1"></tbody></table>
+  <button onclick="showScreen('mainMenu')">🔙 بازگشت</button>
+</div>
+
+<div id="game2" style="display:none;width:90%;max-width:300px;">
+  <h2>🎯 چرخ شانس</h2>
+  <div id="wheel"></div>
+  <button onclick="spin()">بچرخون</button>
+  <h3>🏆 جدول رکورد چرخ شانس</h3>
+  <table><thead><tr><th>رتبه</th><th>اسم</th><th>امتیاز</th></tr></thead><tbody id="leaderboard2"></tbody></table>
+  <button onclick="showScreen('mainMenu')">🔙 بازگشت</button>
+</div>
+
+<div id="game3" style="display:none;width:90%;max-width:300px;">
+  <h2>🎲 حدس عدد</h2>
+  <p>یک عدد بین 1 تا 10 حدس بزن:</p>
+  <input id="guessInput" type="number" min="1" max="10">
+  <button onclick="checkGuess()">حدس بزن</button>
+  <p id="guessMsg"></p>
+  <h3>🏆 جدول رکورد حدس عدد</h3>
+  <table><thead><tr><th>رتبه</th><th>اسم</th><th>امتیاز</th></tr></thead><tbody id="leaderboard3"></tbody></table>
+  <button onclick="showScreen('mainMenu')">🔙 بازگشت</button>
+</div>
+
+<!-- Firebase -->
+<script src="https://www.gstatic.com/firebasejs/9.24.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.24.0/firebase-database-compat.js"></script>
+
+<script>
+// جایگزین کن با Firebase config خودت
+const firebaseConfig = {
+  apiKey: "YOUR_APIKEY",
+  authDomain: "YOURAUTH.firebaseapp.com",
+  databaseURL: "https://YOURDB.firebaseio.com",
+  projectId: "YOURID",
+  storageBucket: "YOURID.appspot.com",
+  messagingSenderId: "SENDERID",
+  appId: "APPID"
+};
+firebase.initializeApp(firebaseConfig);
+const db = firebase.database();
+
+// توابع عمومی
+function showPopup(msg){
+  const pop=document.getElementById('popup');
+  pop.innerText=msg; pop.style.display='block';
+  setTimeout(()=>{ pop.style.display='none'; },1500);
+}
+function showScreen(id){
+  ['mainMenu','profile','game1','game2','game3'].forEach(s=>document.getElementById(s).style.display='none');
+  document.getElementById(id).style.display='block';
+  if(id=='game1') loadLeaderboard(1);
+  if(id=='game2') loadLeaderboard(2);
+  if(id=='game3') loadLeaderboard(3);
+  if(id=='profile'){
+    let saved=localStorage.getItem('playerName');
+    if(saved) document.getElementById('name').value=saved;
+  }
+}
+
+// پروفایل
+function saveProfile(){
+  const name=document.getElementById('name').value.trim();
+  if(!name){ showPopup('❌ اسم وارد کن'); return; }
+  localStorage.setItem('playerName', name);
+  showPopup('✅ اسم ذخیره شد');
+}
+
+// ذخیره آنلاین رکورد
+function saveOnline(game, score){
+  let name=localStorage.getItem('playerName')||'مهمان';
+  let ref=db.ref('game'+game+'/records');
+  ref.push({name:name,score:score});
+}
+
+// گرفتن رکوردها و مرتب‌سازی
+function loadLeaderboard(game){
+  let ref=db.ref('game'+game+'/records');
+  ref.get().then(snapshot=>{
+    let data=snapshot.val()||{};
+    let arr=Object.values(data);
+    arr.sort((a,b)=>b.score-a.score);
+    arr=arr.slice(0,5);
+    const board=document.getElementById('leaderboard'+game);
+    board.innerHTML='';
+    let playerName=localStorage.getItem('playerName')||'مهمان';
+    arr.forEach((r,i)=>{
+      const highlight=(r.name==playerName)?'style="background:#00c6ff;color:#000;"':'';
+      board.innerHTML+=`<tr ${highlight}><td>${i+1}</td><td>${r.name}</td><td>${r.score}</td></tr>`;
+    });
+  });
+}
+
+// بازی سرعتی
+let score=0, time=10, started=false;
+function initGame1(){
+  score=0; time=10; started=false;
+  document.getElementById('score').innerText='امتیاز: 0';
+  document.getElementById('time').innerText='زمان: 10';
+  document.getElementById('player1').innerText='بازیکن: '+(localStorage.getItem('playerName')||'مهمان');
+}
+document.getElementById('tap').onclick=()=>{
+  if(!started){ started=true; startTimer(); }
+  if(time>0){ score++; document.getElementById('score').innerText='امتیاز: '+score; }
+};
+function startTimer(){
+  const timer=setInterval(()=>{
+    time--; document.getElementById('time').innerText='زمان: '+time;
+    if(time===0){
+      clearInterval(timer);
+      saveOnline(1,score);
+      loadLeaderboard(1);
+      showPopup('🎉 بازی سرعتی تموم شد!');
+      initGame1();
+    }
+  },1000);
+}
+
+// چرخ شانس
+function spin(){
+  const wheel=document.getElementById('wheel');
+  let deg=Math.floor(Math.random()*360)+720;
+  wheel.style.transform="rotate("+deg+"deg)";
+  let prize=Math.floor(Math.random()*50)+1;
+  setTimeout(()=>{
+    saveOnline(2,prize); loadLeaderboard(2);
+    showPopup("🎉 برنده شدی: "+prize);
+  },3100);
+}
+
+// حدس عدد
+let secretNumber=Math.floor(Math.random()*10)+1;
+function initGame3(){
+  secretNumber=Math.floor(Math.random()*10)+1;
+  document.getElementById('guessInput').value='';
+  document.getElementById('guessMsg').innerText='';
+  loadLeaderboard(3);
+}
+function checkGuess(){
+  const guess=parseInt(document.getElementById('guessInput').value);
+  const msg=document.getElementById('guessMsg');
+  if(isNaN(guess)||guess<1||guess>10){ msg.innerText='❌ عدد بین 1 تا 10 وارد کن'; return; }
+  if(guess<secretNumber){ msg.innerText='🔼 بزرگ‌تر'; }
+  else if(guess>secretNumber){ msg.innerText='🔽 کوچک‌تر'; }
+  else{ msg.innerText='🎉 درست!'; saveOnline(3,10); loadLeaderboard(3); initGame3(); }
+}
+
+// شروع
+showScreen('mainMenu');
+</script>
+
+</body>
+</html>
